@@ -63,10 +63,46 @@ The firmware lands in `Firmware/build/ODriveFirmware.hex`.
 
 ## Flash
 
-Not yet tried on a board from this repo. The plan: back up the configuration
-(`odrivetool backup-config`), flash in DFU mode (`odrivetool dfu Firmware/build/ODriveFirmware.hex`),
-restore it (`odrivetool restore-config`). To roll back, flash Makerbase's original
-`MKS_ODrive_MINI_0_5_1_20250326.hex` the same way.
+Done this way on both boards of the leg, with odrivetool 0.5.1 (`pip install odrive==0.5.1.post0`)
+on Linux. It keeps the configuration and calibration: the firmware ends at 0x08038F58, the
+configuration lives in the last two flash sectors (from 0x080C0000), and odrivetool only erases the
+sectors the firmware covers. This firmware reads the stored configuration unchanged: its
+configuration structures are those of Makerbase's 0.5.1.
+
+1. Back up the configuration over USB, as a record and a way back:
+   `odrivetool backup-config board-before.json`.
+2. Enter DFU mode with the board's DFU switch: power off, switch to DFU, power on.
+   `lsusb` then shows `0483:df11 STMicroelectronics STM Device in DFU Mode`.
+   (Entering DFU mode from software, which `odrivetool dfu` tries on a running board, does not
+   work on the MINI: it restarts into its firmware.)
+3. Flash. odrivetool 0.5.1 uses `fractions.gcd`, which Python 3.9 removed; on a newer Python,
+   start it with `math.gcd` in its place:
+
+       python -c 'import fractions, math, runpy, shutil, sys; fractions.gcd = math.gcd; sys.argv[0] = "odrivetool"; runpy.run_path(shutil.which("odrivetool"), run_name="__main__")' \
+           dfu Firmware/build/ODriveFirmware.hex
+
+   It asks three questions, all safe to answer `y`:
+   - "DFU mode is not supported on board version 3.4 or earlier": the MINI's one-time-programmable
+     memory holds no board version. The warning is about v3.4 hardware; the MINI is a v3.6 design.
+   - "The configuration cannot be backed up because the device is already in DFU mode": flashing
+     does not erase it.
+   - "same version as the firmware on the device": odrivetool cannot read the version of a hex
+     file, and Makerbase's build reports 0.0.0.
+
+   Wait for `Verifying... done`.
+4. Switch back to RUN and power-cycle.
+5. Check: `odrivetool backup-config board-after.json`, then compare
+   `diff <(python3 -m json.tool --sort-keys board-before.json) <(python3 -m json.tool --sort-keys board-after.json)`:
+   no output. In odrivetool, `odrv0.fw_version_minor` is now 5 (Makerbase's build reports 0.0.0).
+
+To test the gain commands without motion, leave the axis idle, send a frame from a Linux CAN
+interface and read the value back over USB, for node 1:
+`cansend can0 03A#00002041` sets `pos_gain` to 10.0, `cansend can0 03B#CDCCCC3DCDCC4C3E` sets
+`vel_gain` 0.1 and `vel_integrator_gain` 0.2. `odrv0.reboot()` restores the saved gains.
+
+To roll back, flash Makerbase's `MKS_ODrive_MINI_0_5_1_20250326.hex` (in their MKS-ODrive repo)
+the same way. If the configuration ever is lost, `odrivetool restore-config board-before.json`,
+then `odrv0.save_configuration()` with the axis idle.
 
 ---
 
