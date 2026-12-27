@@ -22,6 +22,7 @@ RUN curl -fsSL -o /tmp/gcc.tar.bz2 \
 ENV PATH=/opt/${GCC}/bin:$PATH
 
 # The repo is mounted at /src. tup normally watches the build through FUSE, which a container
-# lacks: it writes the build as a plain shell script instead, which then runs.
+# lacks: it writes the build as a plain shell script instead, which then runs. `tup init` makes
+# the database tup needs to read the Tupfiles (Firmware/.tup, git-ignored).
 WORKDIR /src/Firmware
-CMD ["sh", "-c", "tup generate tup_build.sh && ./tup_build.sh"]
+CMD ["sh", "-c", "{ [ -d .tup ] || tup init; } && tup generate tup_build.sh && ./tup_build.sh"]
