@@ -31,6 +31,9 @@ class CANSimple {
         MSG_RESET_ODRIVE,
         MSG_GET_VBUS_VOLTAGE,
         MSG_CLEAR_ERRORS,
+        // Gains, with the ids of official ODrive 0.5.6. 0x019 stays unused here.
+        MSG_SET_POS_GAIN = 0x01A,
+        MSG_SET_VEL_GAINS,
         MSG_CO_HEARTBEAT_CMD = 0x700,  // CANOpen NMT Heartbeat  SEND
     };
 
@@ -62,6 +65,8 @@ class CANSimple {
     static void get_sensorless_estimates_callback(Axis* axis, can_Message_t& msg);
     static void get_vbus_voltage_callback(Axis* axis, can_Message_t& msg);
     static void clear_errors_callback(Axis* axis, can_Message_t& msg);
+    static void set_pos_gain_callback(Axis* axis, can_Message_t& msg);
+    static void set_vel_gains_callback(Axis* axis, can_Message_t& msg);
 
     // Utility functions
     static uint32_t get_node_id(uint32_t msgID);

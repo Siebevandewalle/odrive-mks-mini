@@ -60,12 +60,15 @@ CMD ID | Name | Sender | Signals | Start byte | Signal Type | Bits | Factor | Of
 0x016 | Reboot ODrive | Master\*\*\* | - | - | - | - | - | - | -
 0x017 | Get Vbus Voltage | Master\*\*\* | Vbus Voltage | 0 | IEEE 754 Float | 32 | 1 | 0 | Intel
 0x018 | Clear Errors | Master | - | - | - | - | - | - | -
+0x01A | Set Pos Gain\*\*\*\* | Master | Pos Gain | 0 | IEEE 754 Float | 32 | 1 | 0 | Intel
+0x01B | Set Vel Gains\*\*\*\* | Master | Vel Gain<br>Vel Integrator Gain | 0<br>4 | IEEE 754 Float<br>IEEE 754 Float | 32<br>32 | 1<br>1 | 0<br>0 | Intel<br>Intel
 0x700 | CANOpen Heartbeat Message\*\* | Slave | - | -  | - | - | - | - | -
 -|-|-|----------------------------------|-|--------------------|-|-|-|_
 
 \* Note: These messages are call & response.  The Master node sends a message with the RTR bit set, and the axis responds with the same ID and specified payload.  
 \*\* Note:  These CANOpen messages are reserved to avoid bus collisions with CANOpen devices.  They are not used by CAN Simple.
 \*\*\* Note:  These messages can be sent to either address on a given ODrive board.
+\*\*\*\* Note:  Added in this MKS ODrive MINI fork, with the ids and layout of official ODrive 0.5.6. The axis ignores the frame when it has the RTR bit set, is shorter than shown (4 bytes for Set Pos Gain, 8 for Set Vel Gains), or holds a negative or non-finite gain; Set Vel Gains then sets neither gain. The controller uses the new gains from its next cycle on. They are not saved: a reboot restores the saved configuration.
 
 ---
 ## Configuring ODrive for CAN

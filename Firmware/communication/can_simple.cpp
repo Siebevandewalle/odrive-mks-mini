@@ -2,6 +2,7 @@
 #include "can_simple.hpp"
 #include <odrive_main.h>
 
+#include <cmath>
 #include <cstring>
 
 static constexpr uint8_t NUM_NODE_ID_BITS = 6;
@@ -117,6 +118,12 @@ void CANSimple::handle_can_message(can_Message_t& msg) {
                 break;
             case MSG_CLEAR_ERRORS:
                 clear_errors_callback(axis, msg);
+                break;
+            case MSG_SET_POS_GAIN:
+                set_pos_gain_callback(axis, msg);
+                break;
+            case MSG_SET_VEL_GAINS:
+                set_vel_gains_callback(axis, msg);
                 break;
             default:
                 break;
@@ -380,6 +387,33 @@ void CANSimple::get_vbus_voltage_callback(Axis* axis, can_Message_t& msg) {
 
 void CANSimple::clear_errors_callback(Axis* axis, can_Message_t& msg) {
     axis->clear_errors();
+}
+
+// The gain messages have the ids and layout of official ODrive 0.5.6. Unlike there, a frame is
+// ignored when it is a remote request, is too short, or holds a negative or non-finite gain:
+// the controller uses the gains from its next cycle on, and such a gain would make it unstable.
+static bool is_valid_gain(float gain) {
+    return std::isfinite(gain) && gain >= 0.0f;
+}
+
+void CANSimple::set_pos_gain_callback(Axis* axis, can_Message_t& msg) {
+    if (msg.rtr || msg.len < 4)
+        return;
+    float pos_gain = can_getSignal<float>(msg, 0, 32, true);
+    if (is_valid_gain(pos_gain))
+        axis->controller_.config_.pos_gain = pos_gain;
+}
+
+// Sets both velocity gains, or neither.
+void CANSimple::set_vel_gains_callback(Axis* axis, can_Message_t& msg) {
+    if (msg.rtr || msg.len < 8)
+        return;
+    float vel_gain = can_getSignal<float>(msg, 0, 32, true);
+    float vel_integrator_gain = can_getSignal<float>(msg, 32, 32, true);
+    if (is_valid_gain(vel_gain) && is_valid_gain(vel_integrator_gain)) {
+        axis->controller_.config_.vel_gain = vel_gain;
+        axis->controller_.config_.vel_integrator_gain = vel_integrator_gain;
+    }
 }
 
 void CANSimple::send_heartbeat(Axis* axis) {
